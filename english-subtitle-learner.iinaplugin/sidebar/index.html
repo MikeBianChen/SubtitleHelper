@@ -3,14 +3,14 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>当前播放</title>
+    <title>SubtitleHelper</title>
     <link rel="stylesheet" href="./sidebar.css" />
   </head>
   <body>
     <main class="app">
       <header class="topbar">
         <div class="title-wrap">
-          <h1>当前播放：</h1>
+          <h1>SubtitleHelper</h1>
           <p id="media-title">等待媒体</p>
         </div>
       </header>
@@ -42,6 +42,7 @@
             <strong id="lookup-word">打开单词本</strong>
             <p id="lookup-translation">生词保存在插件默认目录。</p>
           </div>
+          <button id="remove-word" class="remove-word" type="button" hidden>取消收藏</button>
         </div>
         <p id="lookup-status" class="status"></p>
       </section>

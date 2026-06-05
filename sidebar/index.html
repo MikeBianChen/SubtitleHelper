@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SubtitleHelper</title>
+    <link rel="stylesheet" href="./sidebar.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="topbar">
+        <div class="title-wrap">
+          <h1>SubtitleHelper</h1>
+          <p id="media-title">等待媒体</p>
+        </div>
+      </header>
+
+      <section class="controls" aria-label="暂停设置">
+        <label class="compact-field">
+          <span>暂停</span>
+          <select id="pause-mode">
+            <option value="off">关闭</option>
+            <option value="manual">句末停</option>
+            <option value="delay">延迟播</option>
+          </select>
+        </label>
+        <label id="pause-rate-wrap" class="compact-field">
+          <span>倍数</span>
+          <select id="pause-rate">
+            <option value="1">1.0</option>
+            <option value="1.2">1.2</option>
+            <option value="1.5">1.5</option>
+            <option value="1.8">1.8</option>
+            <option value="2">2.0</option>
+          </select>
+        </label>
+      </section>
+
+      <section class="lookup" aria-label="查词结果">
+        <div id="open-vocab" class="lookup-head vocab-open" role="button" tabindex="0">
+          <div class="lookup-copy">
+            <strong id="lookup-word">打开单词本</strong>
+            <p id="lookup-translation">生词保存在插件默认目录。</p>
+          </div>
+          <button id="remove-word" class="remove-word" type="button" hidden>取消收藏</button>
+        </div>
+        <p id="lookup-status" class="status"></p>
+      </section>
+
+      <section class="subtitle-meta">
+        <span id="subtitle-name">未加载字幕</span>
+        <span id="playback-time">00:00 / 00:00</span>
+      </section>
+
+      <section id="subtitle-list" class="subtitle-list" aria-label="字幕列表">
+        <div class="empty">
+          请先在 IINA 字幕设置中加载并启用外挂 SRT 字幕。
+        </div>
+      </section>
+
+      <div id="word-tooltip" class="word-tooltip" hidden></div>
+    </main>
+
+    <script src="./sidebar.js"></script>
+  </body>
+</html>

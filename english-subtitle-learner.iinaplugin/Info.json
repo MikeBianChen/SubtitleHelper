@@ -1,7 +1,9 @@
 {
-  "name": "English Subtitle Learner",
+  "name": "SubtitleHelper",
   "identifier": "com.innacode.iina.english-subtitle-learner",
   "version": "0.1.0",
+  "ghRepo": "MikeBianChen/SubtitleHelper",
+  "ghVersion": 1,
   "description": "Read IINA's current English SRT subtitle in the sidebar, look up words, and save vocabulary notes.",
   "author": {
     "name": "INNACODE"
@@ -10,6 +12,6 @@
   "permissions": ["file-system", "network-request", "show-osd"],
   "allowedDomains": ["translate.googleapis.com"],
   "sidebarTab": {
-    "name": "当前播放："
+    "name": "SubtitleHelper"
   }
 }

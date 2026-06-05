@@ -12,6 +12,7 @@ const {
 } = iina;
 
 const VOCAB_PATH = "@data/vocabulary.md";
+const FAVORITE_LINES_PATH = "@data/favorite-lines.md";
 const PREFS_PATH = "@data/preferences.json";
 const DEBUG_PATH = "@data/debug.log";
 const DEBUG_LOG_LIMIT = 160000;
@@ -203,6 +204,81 @@ function getVocabularyEntries() {
 
 function saveVocabularyEntries(entries) {
   file.write(VOCAB_PATH, serializeVocabulary(entries));
+}
+
+function ensureFavoriteLinesFile() {
+  if (!file.exists(FAVORITE_LINES_PATH)) {
+    file.write(FAVORITE_LINES_PATH, "# Favorite Lines\n\n");
+  }
+}
+
+function normalizeLineKey(value) {
+  return String(value || "")
+    .replace(/[^a-zA-Z0-9:_-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+}
+
+function parseFavoriteLinesMarkdown(markdown) {
+  const entries = {};
+  let current = null;
+  const lines = String(markdown || "").split(/\r?\n/);
+
+  for (const line of lines) {
+    const heading = line.match(/^##\s+(.+?)\s*$/);
+    if (heading) {
+      const key = normalizeLineKey(heading[1]);
+      if (key) {
+        current = {
+          key,
+          text: "",
+          time: "",
+        };
+        entries[key] = current;
+      }
+      continue;
+    }
+
+    if (!current) {
+      continue;
+    }
+
+    const time = line.match(/^-\s*时间:\s*(.*)$/);
+    if (time) {
+      current.time = time[1].trim();
+      continue;
+    }
+
+    const text = line.match(/^-\s*台词:\s*(.*)$/);
+    if (text) {
+      current.text = text[1].trim();
+    }
+  }
+
+  return entries;
+}
+
+function serializeFavoriteLines(entries) {
+  const keys = Object.keys(entries).sort((a, b) => a.localeCompare(b));
+  let markdown = "# Favorite Lines\n\n";
+
+  for (const key of keys) {
+    const entry = entries[key];
+    markdown += `## ${entry.key}\n`;
+    markdown += `- 时间: ${escapeMarkdownLine(entry.time)}\n`;
+    markdown += `- 台词: ${escapeMarkdownLine(entry.text)}\n\n`;
+  }
+
+  return markdown;
+}
+
+function getFavoriteLineEntries() {
+  ensureFavoriteLinesFile();
+  return parseFavoriteLinesMarkdown(file.read(FAVORITE_LINES_PATH) || "");
+}
+
+function saveFavoriteLineEntries(entries) {
+  file.write(FAVORITE_LINES_PATH, serializeFavoriteLines(entries));
 }
 
 function loadPreferences() {
@@ -737,6 +813,63 @@ async function lookupWord(params) {
   };
 }
 
+function removeVocabularyWord(params) {
+  const word = normalizeWord(params && params.word);
+  if (!word) {
+    throw new Error("请选择要取消收藏的单词");
+  }
+
+  const entries = getVocabularyEntries();
+  delete entries[word];
+  saveVocabularyEntries(entries);
+
+  return {
+    word,
+    vocabulary: entries,
+  };
+}
+
+function buildFavoriteLineKey(params) {
+  const explicitKey = normalizeLineKey(params && params.key);
+  if (explicitKey) {
+    return explicitKey;
+  }
+
+  const start = Number(params && params.start);
+  const text = normalizeExample(params && params.text);
+  const timePart = Number.isFinite(start) ? `t${Math.round(start * 1000)}` : "line";
+  const textPart = normalizeLineKey(text.toLowerCase()).slice(0, 48);
+  return normalizeLineKey(`${timePart}-${textPart}`);
+}
+
+function toggleFavoriteLine(params) {
+  const text = normalizeExample(params && params.text);
+  if (!text) {
+    throw new Error("没有可收藏的台词");
+  }
+
+  const key = buildFavoriteLineKey(params);
+  const entries = getFavoriteLineEntries();
+  const exists = Boolean(entries[key]);
+
+  if (exists) {
+    delete entries[key];
+  } else {
+    entries[key] = {
+      key,
+      time: escapeMarkdownLine(params && params.time),
+      text,
+    };
+  }
+
+  saveFavoriteLineEntries(entries);
+  return {
+    key,
+    favorite: !exists,
+    favorites: entries,
+  };
+}
+
 function pausePlayback() {
   try {
     core.pause();
@@ -888,6 +1021,12 @@ function handleRequest(message, channel) {
           return translateWord(params);
         case "lookupWord":
           return lookupWord(params);
+        case "removeVocabularyWord":
+          return removeVocabularyWord(params);
+        case "getFavoriteLines":
+          return getFavoriteLineEntries();
+        case "toggleFavoriteLine":
+          return toggleFavoriteLine(params);
         case "pronounceWord":
           return pronounceWord(params);
         case "getVocabulary":

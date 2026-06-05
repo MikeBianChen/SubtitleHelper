@@ -10,6 +10,7 @@ IINA sidebar plugin for English subtitle learning.
 - Click English words to translate them with Google Translate's no-key endpoint.
 - Open the plugin vocabulary directory from the sidebar.
 - Save vocabulary to `@data/vocabulary.md` as English, Chinese, and example sentences.
+- Save favorite subtitle lines to `@data/favorite-lines.md`.
 - Highlight saved vocabulary words inside subtitles.
 - Optional sentence-end pause modes:
   - pause after each subtitle line until manually resumed

@@ -153,7 +153,7 @@ select {
 
 .lookup-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 6px;
 }
@@ -178,6 +178,11 @@ select {
 
 #lookup-translation {
   margin-top: 2px;
+}
+
+.remove-word {
+  flex: 0 0 auto;
+  color: var(--danger);
 }
 
 .status {
@@ -222,6 +227,8 @@ select {
   border-left: 4px solid transparent;
   background: var(--panel);
   padding: 7px 8px;
+  border-radius: 7px;
+  cursor: pointer;
 }
 
 .subtitle-item.active {
@@ -229,9 +236,33 @@ select {
   background: var(--active);
 }
 
+.subtitle-item:hover {
+  border-color: var(--active-border);
+}
+
+.subtitle-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .subtitle-time {
   color: var(--muted);
   font-size: 11px;
+}
+
+.line-favorite {
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
+.line-favorite.active {
+  border-color: var(--active-border);
+  background: var(--active);
+  color: var(--active-border);
+  font-weight: 700;
 }
 
 .subtitle-text {

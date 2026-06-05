@@ -11,6 +11,7 @@
     lookupWord: document.getElementById("lookup-word"),
     lookupTranslation: document.getElementById("lookup-translation"),
     lookupStatus: document.getElementById("lookup-status"),
+    removeWord: document.getElementById("remove-word"),
     wordTooltip: document.getElementById("word-tooltip"),
   };
 
@@ -30,6 +31,8 @@
     subtitleMessage: "请先在 IINA 字幕设置中加载并启用外挂 SRT 字幕。",
     loadingSubtitle: false,
     translationCache: {},
+    favoriteLines: {},
+    currentLookupWord: "",
     hoverTimer: null,
     hoverToken: 0,
   };
@@ -133,6 +136,16 @@
     return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
   }
 
+  function favoriteLineKey(subtitle) {
+    const start = Math.round((Number(subtitle.start) || 0) * 1000);
+    const text = String(subtitle.text || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9:_-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 48);
+    return `t${start}-${text}`;
+  }
+
   function findActiveSubtitle(position) {
     return state.subtitles.findIndex((sub) => position >= sub.start && position < sub.end);
   }
@@ -144,6 +157,11 @@
   function setLookupStatus(message, isError) {
     els.lookupStatus.textContent = message || "";
     els.lookupStatus.classList.toggle("error", Boolean(isError));
+  }
+
+  function setCurrentLookupWord(word) {
+    state.currentLookupWord = normalizeWord(word);
+    els.removeWord.hidden = !state.currentLookupWord || !state.vocabulary[state.currentLookupWord];
   }
 
   function clearHoverTimer() {
@@ -275,27 +293,53 @@
     }
 
     state.subtitles.forEach((subtitle, index) => {
-      const item = document.createElement("button");
-      item.type = "button";
+      const item = document.createElement("div");
       item.className = `subtitle-item${index === state.activeIndex ? " active" : ""}`;
       item.dataset.index = String(index);
+      item.role = "button";
+      item.tabIndex = 0;
+
+      const head = document.createElement("div");
+      head.className = "subtitle-head";
 
       const time = document.createElement("div");
       time.className = "subtitle-time";
       time.textContent = `${formatTime(subtitle.start)} - ${formatTime(subtitle.end)}`;
 
+      const favoriteKey = favoriteLineKey(subtitle);
+      const favorite = document.createElement("button");
+      favorite.type = "button";
+      favorite.className = `line-favorite${state.favoriteLines[favoriteKey] ? " active" : ""}`;
+      favorite.textContent = state.favoriteLines[favoriteKey] ? "已收藏" : "收藏";
+      favorite.title = state.favoriteLines[favoriteKey] ? "取消收藏这句台词" : "收藏这句台词";
+      favorite.addEventListener("click", (event) => {
+        event.stopPropagation();
+        toggleFavoriteLine(subtitle, favoriteKey).catch((error) => {
+          setLookupStatus(error.message, true);
+        });
+      });
+
       const text = document.createElement("div");
       text.className = "subtitle-text";
       renderSubtitleText(text, subtitle);
 
-      item.appendChild(time);
+      head.appendChild(time);
+      head.appendChild(favorite);
+      item.appendChild(head);
       item.appendChild(text);
-      item.addEventListener("click", () => {
+      const seek = () => {
         state.pauseTriggered.clear();
         clearDelayTimer();
         rpc("seekTo", { seconds: subtitle.start }).catch((error) => {
           setLookupStatus(error.message, true);
         });
+      };
+      item.addEventListener("click", seek);
+      item.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          seek();
+        }
       });
       els.subtitleList.appendChild(item);
     });
@@ -470,6 +514,7 @@
 
     els.lookupWord.textContent = safeWord;
     els.lookupTranslation.textContent = "暂停并查询中...";
+    setCurrentLookupWord("");
     setLookupStatus("");
 
     try {
@@ -485,6 +530,7 @@
       state.translationCache[safeWord] = result.translation || state.translationCache[safeWord] || "";
       els.lookupWord.textContent = result.word;
       els.lookupTranslation.textContent = result.translation;
+      setCurrentLookupWord(result.word);
       setLookupStatus("已暂停、发音并添加到生词本");
       renderSubtitles();
     } catch (error) {
@@ -493,14 +539,48 @@
     }
   }
 
+  async function removeCurrentWord() {
+    const word = state.currentLookupWord;
+    if (!word) {
+      return;
+    }
+
+    try {
+      const result = await rpc("removeVocabularyWord", { word });
+      state.vocabulary = result.vocabulary || {};
+      els.lookupWord.textContent = "打开单词本";
+      els.lookupTranslation.textContent = "已取消收藏该单词。生词保存在插件默认目录。";
+      setCurrentLookupWord("");
+      setLookupStatus("已从生词本移除");
+      renderSubtitles();
+    } catch (error) {
+      setLookupStatus(error.message, true);
+    }
+  }
+
+  async function toggleFavoriteLine(subtitle, key) {
+    const result = await rpc("toggleFavoriteLine", {
+      key,
+      start: subtitle.start,
+      end: subtitle.end,
+      time: `${formatTime(subtitle.start)} - ${formatTime(subtitle.end)}`,
+      text: subtitle.text,
+    });
+    state.favoriteLines = result.favorites || state.favoriteLines;
+    renderSubtitles();
+    setLookupStatus(result.favorite ? "已收藏这句台词" : "已取消收藏这句台词");
+  }
+
   async function loadInitialState() {
     try {
-      const [prefs, vocabulary, status] = await Promise.all([
+      const [prefs, vocabulary, favoriteLines, status] = await Promise.all([
         rpc("getPreferences"),
         rpc("getVocabulary"),
+        rpc("getFavoriteLines"),
         rpc("getStatus"),
       ]);
       state.vocabulary = vocabulary || {};
+      state.favoriteLines = favoriteLines || {};
       state.pauseMode = prefs.pauseMode || "off";
       state.pauseRate = Number(prefs.pauseRate) || 1.2;
       els.pauseMode.value = state.pauseMode;
@@ -521,6 +601,11 @@
       .catch((error) => {
         setLookupStatus(error.message, true);
       });
+  });
+
+  els.removeWord.addEventListener("click", (event) => {
+    event.stopPropagation();
+    removeCurrentWord();
   });
 
   els.openVocab.addEventListener("keydown", (event) => {
